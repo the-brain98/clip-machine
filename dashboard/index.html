@@ -1,0 +1,1239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clip Machine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #000;
+    --glass: rgba(255, 255, 255, 0.05);
+    --glass-2: rgba(255, 255, 255, 0.08);
+    --border: rgba(255, 255, 255, 0.10);
+    --text: #F4F2FB;
+    --muted: rgba(244, 242, 251, 0.55);
+    --faint: rgba(244, 242, 251, 0.32);
+    --lilac: #B9A6FF;
+    --violet: #8F7CF7;
+    --hl: rgba(185, 166, 255, 0.16);
+    --hl-strong: rgba(185, 166, 255, 0.26);
+    --track: rgba(255, 255, 255, 0.08);
+    --err: #FF9C9C;
+    --radius: 16px;
+    --display: "Bebas Neue", "Impact", "Arial Narrow", sans-serif;
+    --mono: "Share Tech Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { font-size: 20px; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: var(--mono); -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1680px; margin: 0 auto; padding: 32px 40px 56px; }
+
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    border: 1px solid var(--border); border-radius: var(--radius);
+  }
+
+  /* ---------- header ---------- */
+  header { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; margin-bottom: 28px; }
+  h1 { font-family: var(--display); font-weight: 400; font-size: 84px; line-height: .9; letter-spacing: 2px; margin: 0; }
+  .pill {
+    font-family: var(--mono); font-size: 20px; letter-spacing: 1px; color: var(--lilac);
+    background: rgba(185, 166, 255, 0.10); border: 1px solid rgba(185, 166, 255, 0.30);
+    padding: 10px 20px; border-radius: 999px; white-space: nowrap;
+  }
+  .hdr-right { margin-left: auto; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: flex-end; }
+  .meta-box { padding: 12px 18px; display: flex; flex-direction: column; gap: 2px; min-width: 150px; }
+  .meta-box .k { font-size: 14px; color: var(--muted); letter-spacing: 1.5px; }
+  .meta-box .v { font-size: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
+  select.run {
+    font: inherit; font-size: 22px; color: var(--text); background: transparent; border: 0; padding: 0;
+    max-width: 380px; cursor: pointer; outline: none;
+  }
+  select.run option { background: #111; }
+
+  /* ---------- step cards ---------- */
+  .steps { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; gap: 14px; margin-bottom: 24px; }
+  .arrow { align-self: center; font-family: var(--display); font-size: 48px; color: var(--faint); }
+  .step { padding: 22px 26px 24px; display: flex; flex-direction: column; gap: 12px; transition: border-color .4s, background .4s; }
+  .step.running { border-color: rgba(185, 166, 255, 0.38); background: rgba(185, 166, 255, 0.06); }
+  .step-top { display: flex; align-items: center; gap: 12px; }
+  .num { font-size: 20px; color: var(--muted); }
+  .tag {
+    margin-left: auto; font-size: 16px; letter-spacing: 1.5px; padding: 6px 12px; border-radius: 6px;
+    color: var(--muted); background: var(--glass-2); display: inline-flex; align-items: center; gap: 8px;
+  }
+  .tag.live { color: #120D24; background: var(--lilac); }
+  .tag.done { color: var(--lilac); background: rgba(185, 166, 255, 0.12); }
+  .tag.err { color: #1a0909; background: var(--err); }
+  .tag .sq { width: 9px; height: 9px; background: currentColor; animation: blink 1.2s steps(2, start) infinite; }
+  @keyframes blink { to { visibility: hidden; } }
+  .step-name { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .step-name h2 { font-family: var(--display); font-weight: 400; font-size: 52px; line-height: 1; margin: 0; letter-spacing: 1px; }
+  .pct { font-size: 40px; color: var(--text); }
+  .step.waiting .pct, .step.waiting h2 { color: var(--faint); }
+  .detail { font-size: 22px; color: var(--muted); min-height: 1.3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: 12px; background: var(--track); border-radius: 4px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--lilac); opacity: .85; border-radius: 4px; transition: width .6s ease; }
+  .step.done .bar > i { background: var(--violet); opacity: .7; }
+
+  .error { padding: 18px 24px; margin-bottom: 24px; color: var(--err); font-size: 22px; display: none; }
+
+  /* ---------- main panels ---------- */
+  .main { display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; margin-bottom: 24px; }
+  .panel { display: flex; flex-direction: column; min-height: 0; }
+  .panel-head { display: flex; align-items: center; gap: 14px; padding: 20px 26px 14px; border-bottom: 1px solid var(--border); }
+  .panel-head h3 { font-family: var(--display); font-weight: 400; font-size: 44px; line-height: 1; margin: 0; letter-spacing: 1px; }
+  .panel-head .count { font-size: 22px; color: var(--muted); }
+  .panel-head .tag { margin-left: auto; }
+  .scroll { overflow-y: auto; height: 640px; padding: 14px 16px 18px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.15) transparent; }
+  .empty { color: var(--faint); font-size: 22px; padding: 22px 12px; }
+
+  .line { display: grid; grid-template-columns: 112px 1fr auto; gap: 14px; padding: 8px 12px; border-radius: 6px; font-size: 22px; line-height: 1.4; }
+  .line .ts { color: var(--faint); }
+  .line .cid { font-size: 16px; color: var(--lilac); align-self: start; padding-top: 4px; visibility: hidden; }
+  .line.hl { background: var(--hl); }
+  .line.hl .ts { color: var(--lilac); }
+  .line.hl.first .cid { visibility: visible; }
+  .line.new { animation: lineIn .5s ease-out both; }
+  @keyframes lineIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  .clip { padding: 20px 22px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--glass); border: 1px solid var(--border); border-radius: 12px; }
+  .clip.new { animation: lineIn .6s ease-out both; }
+  .clip.rendering { border-color: rgba(185, 166, 255, 0.38); }
+  .clip-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .clip-id { font-family: var(--display); font-size: 44px; line-height: 1; color: var(--lilac); }
+  .range { font-size: 22px; color: var(--text); }
+  .len { font-size: 20px; padding: 4px 10px; border-radius: 6px; background: var(--hl); color: var(--lilac); }
+  .clip-top .tag { margin-left: auto; }
+  .hook { font-family: var(--display); font-size: 42px; line-height: 1.02; letter-spacing: .5px; }
+  .title { font-size: 19px; color: var(--muted); }
+  .why { font-size: 21px; line-height: 1.4; color: var(--text); opacity: .85; }
+  .why b { font-weight: 400; color: var(--lilac); }
+  .clip .bar { height: 8px; }
+
+  /* ---------- players ---------- */
+  .players { padding: 18px 22px 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 22px; }
+  .players .empty { grid-column: 1 / -1; padding: 6px 4px; }
+  .player { display: flex; flex-direction: column; gap: 10px; }
+  .player.new { animation: lineIn .6s ease-out both; }
+  .player video { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: #0b0b0b; border-radius: 12px; border: 1px solid var(--border); display: block; }
+  .player .cap { display: flex; gap: 10px; align-items: baseline; }
+  .player .cap .clip-id { font-size: 34px; }
+  .player .cap .h { font-family: var(--display); font-size: 28px; line-height: 1.05; }
+  .player .sub { font-size: 17px; color: var(--muted); }
+
+  /* ---------- tabs ---------- */
+  .tabs { display: flex; gap: 8px; }
+  .tabbtn {
+    font-family: var(--display); font-size: 28px; letter-spacing: 1px; line-height: 1; text-decoration: none;
+    color: var(--muted); padding: 12px 18px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--glass);
+  }
+  .tabbtn:hover { color: var(--text); }
+  .tabbtn.active { color: var(--lilac); background: rgba(185, 166, 255, 0.12); border-color: rgba(185, 166, 255, 0.35); }
+
+  /* ---------- plan & upload ---------- */
+  .inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; align-items: start; }
+  .panel-head .num { font-size: 22px; }
+  .pad { padding: 20px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .drop {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center;
+    min-height: 200px; padding: 24px; border-radius: 12px; cursor: pointer;
+    border: 1px dashed rgba(185, 166, 255, 0.35); background: rgba(255, 255, 255, 0.02);
+    transition: background .2s, border-color .2s;
+  }
+  .drop:hover { background: rgba(185, 166, 255, 0.05); }
+  .drop.over { background: var(--hl); border-color: var(--lilac); border-style: solid; }
+  .drop-big { font-family: var(--display); font-size: 46px; line-height: 1; color: var(--text); }
+  .drop-sub { font-size: 19px; color: var(--muted); max-width: 520px; line-height: 1.4; }
+  .notes-head { display: flex; justify-content: space-between; font-size: 16px; letter-spacing: 1.5px; color: var(--muted); margin-top: 4px; }
+  textarea#notes {
+    width: 100%; min-height: 170px; resize: vertical; font: inherit; font-size: 21px; line-height: 1.45; color: var(--text);
+    background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; outline: none;
+  }
+  textarea#notes:focus { border-color: rgba(185, 166, 255, 0.45); }
+  .uplist:empty { display: none; }
+  .uplist { display: flex; flex-direction: column; gap: 10px; }
+  .up { padding: 12px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+  .up-row { display: flex; justify-content: space-between; gap: 12px; font-size: 19px; }
+  .up-row .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .up-row .p { color: var(--lilac); white-space: nowrap; }
+  .up.failed .p { color: var(--err); }
+  .up .bar { height: 8px; }
+
+  .insp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .insp-grid:empty { display: none; }
+  .tile { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03); display: flex; flex-direction: column; }
+  .tile.new, .src.new { animation: lineIn .5s ease-out both; }
+  .tile .thumb { aspect-ratio: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #0b0b0b; }
+  .tile .thumb img, .tile .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tile .thumb .ext { font-family: var(--display); font-size: 44px; color: var(--lilac); }
+  .tile .nm { font-size: 15px; padding: 8px 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .x {
+    position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--border);
+    background: rgba(0, 0, 0, 0.65); color: var(--text); font: inherit; font-size: 18px; cursor: pointer; line-height: 1;
+  }
+  .x:hover { color: var(--err); }
+
+  .srclist { display: flex; flex-direction: column; gap: 12px; }
+  .src { position: relative; display: grid; grid-template-columns: 200px 1fr; gap: 16px; padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); }
+  .src video { width: 200px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #0b0b0b; display: block; }
+  .src .info { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-right: 36px; }
+  .src .nm { font-size: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .src .sz { font-size: 17px; color: var(--muted); }
+  .cmd { display: flex; gap: 8px; align-items: stretch; margin-top: auto; }
+  .cmd code { flex: 1; min-width: 0; font-family: var(--mono); font-size: 17px; padding: 8px 10px; border-radius: 6px; background: var(--hl); color: var(--lilac); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn { font: inherit; font-size: 16px; letter-spacing: 1px; color: #120D24; background: var(--lilac); border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+  .plan { margin: 0; white-space: pre-wrap; font-family: var(--mono); font-size: 20px; line-height: 1.5; color: var(--text); max-height: 420px; overflow: auto; }
+  .plan.empty-plan { color: var(--faint); }
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
+    font-size: 19px; padding: 12px 20px; border-radius: 10px; background: rgba(20, 18, 30, 0.9); border: 1px solid rgba(185, 166, 255, 0.35);
+    color: var(--text); transition: opacity .25s, transform .25s;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+
+  /* ---------- reels ---------- */
+  .reels-panel { margin-bottom: 24px; }
+  .free-tag { margin-left: auto; font-size: 15px; letter-spacing: 1.5px; color: var(--lilac); padding: 6px 10px; border-radius: 6px; background: var(--hl); }
+  .reel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+  .reel-grid .empty { grid-column: 1 / -1; }
+  .reel { cursor: pointer; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); background: rgba(255,255,255,0.03); display: flex; flex-direction: column; text-align: left; font: inherit; color: inherit; padding: 0; }
+  .reel:hover, .reel.sel { border-color: rgba(185,166,255,0.45); }
+  .reel.over { background: var(--hl); border-color: var(--lilac); }
+  .reel .rthumb { aspect-ratio: 9 / 14; background: #0b0b0b; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+  .reel .rthumb video, .reel .rthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .reel .plat { font-family: var(--display); font-size: 48px; color: var(--lilac); }
+  .reel .rmeta { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .reel .rname { font-size: 16px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .reel .rtags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .reel .rtags .tag { margin: 0; font-size: 13px; padding: 4px 8px; }
+  .reel .bar { height: 6px; }
+  .tag.warn { color: #241a06; background: #FFD58A; }
+
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 20; }
+  .drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(720px, 100vw); z-index: 21; border-radius: 16px 0 0 16px;
+    overflow-y: auto; padding: 26px 28px 40px; display: flex; flex-direction: column; gap: 20px; background: rgba(14, 13, 20, 0.92);
+  }
+  .dr-head { display: flex; align-items: flex-start; gap: 14px; }
+  .dr-head h3 { font-family: var(--display); font-weight: 400; font-size: 46px; line-height: 1; margin: 0; letter-spacing: 1px; }
+  .dr-head .src { font-size: 16px; color: var(--muted); word-break: break-all; margin-top: 6px; display: block; }
+  .dr-head .src a { color: var(--lilac); }
+  .dr-close { margin-left: auto; flex: none; width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--glass); color: var(--text); font: inherit; font-size: 20px; cursor: pointer; }
+  .dr-top { display: grid; grid-template-columns: 200px 1fr; gap: 20px; align-items: start; }
+  .dr-top video { width: 200px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); background: #0b0b0b; display: block; }
+  .dr-sec { font-size: 15px; letter-spacing: 1.5px; color: var(--muted); margin-bottom: 8px; }
+  .acts { display: flex; flex-direction: column; gap: 10px; }
+  .act { display: grid; grid-template-columns: 26px 1fr; gap: 12px; align-items: start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); cursor: pointer; }
+  .act input { appearance: none; width: 22px; height: 22px; border-radius: 5px; border: 1px solid rgba(185,166,255,0.5); margin: 2px 0 0; display: grid; place-content: center; cursor: pointer; }
+  .act input:checked { background: var(--lilac); }
+  .act input:checked::after { content: "✓"; color: #120D24; font-size: 15px; line-height: 1; }
+  .act.on { border-color: rgba(185,166,255,0.45); background: rgba(185,166,255,0.07); }
+  .act b { font-family: var(--display); font-weight: 400; font-size: 28px; letter-spacing: .5px; line-height: 1.05; display: block; }
+  .act span { font-size: 16px; color: var(--muted); line-height: 1.35; }
+  .bigbtn { font-family: var(--display); font-size: 32px; letter-spacing: 1px; line-height: 1; padding: 16px 22px 13px; border-radius: 10px; border: 0; background: var(--lilac); color: #120D24; cursor: pointer; width: 100%; }
+  .bigbtn:disabled { opacity: .45; cursor: default; }
+  .bigbtn.ghost { background: transparent; color: var(--lilac); border: 1px solid rgba(185,166,255,0.4); font-size: 24px; padding: 12px 18px 10px; }
+  .prog { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); }
+  .prog .steps-row { display: flex; gap: 8px; flex-wrap: wrap; font-size: 15px; letter-spacing: 1px; }
+  .prog .steps-row span { padding: 5px 9px; border-radius: 6px; background: var(--glass-2); color: var(--faint); }
+  .prog .steps-row span.done { color: var(--lilac); background: rgba(185,166,255,0.12); }
+  .prog .steps-row span.cur { color: #120D24; background: var(--lilac); }
+  .prog .msg { font-size: 19px; color: var(--muted); }
+  .strip { width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { font-size: 17px; padding: 6px 10px; border-radius: 6px; background: var(--hl); color: var(--lilac); display: inline-flex; align-items: center; gap: 8px; }
+  .chip.plain { background: var(--glass-2); color: var(--text); }
+  .sw { width: 16px; height: 16px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.3); display: inline-block; }
+  .crop { max-width: 100%; max-height: 90px; border-radius: 8px; border: 1px solid var(--border); display: block; background: #0b0b0b; }
+  .quote { font-size: 20px; line-height: 1.4; }
+  .fontlist { display: flex; flex-direction: column; gap: 8px; }
+  .fontrow { display: grid; grid-template-columns: 24px 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); cursor: pointer; }
+  .fontrow.on { border-color: rgba(185,166,255,0.55); background: rgba(185,166,255,0.08); }
+  .fontrow input { accent-color: #B9A6FF; width: 18px; height: 18px; margin: 0; }
+  .fontrow .fs { font-size: 34px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; -webkit-text-stroke: 0; }
+  .fontrow .fn { font-size: 15px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .note { font-size: 16px; color: var(--faint); line-height: 1.4; }
+  .done-box { padding: 16px; border-radius: 10px; background: rgba(185,166,255,0.08); border: 1px solid rgba(185,166,255,0.35); display: flex; flex-direction: column; gap: 10px; font-size: 19px; }
+  .attach { min-height: 140px; }
+
+  /* ---------- clip bar (paste a link → CLIP IT) ---------- */
+  .clipbar { padding: 18px 22px; margin-bottom: 24px; display: flex; flex-direction: column; gap: 12px; }
+  .cb-row { display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap; }
+  .cb-row input[type=url] {
+    flex: 1 1 380px; min-width: 0; font: inherit; font-size: 22px; color: var(--text); background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; outline: none;
+  }
+  .cb-row input[type=url]:focus { border-color: rgba(185,166,255,0.5); }
+  .cb-n { display: flex; align-items: center; gap: 10px; font-size: 15px; letter-spacing: 1.5px; color: var(--muted); padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; }
+  .cb-n input { width: 56px; font: inherit; font-size: 22px; color: var(--text); background: transparent; border: 0; outline: none; text-align: center; }
+  .cb-row .bigbtn { width: auto; padding: 12px 28px 9px; }
+  .cb-status:empty { display: none; }
+  .cb-status { display: flex; flex-direction: column; gap: 8px; font-size: 19px; color: var(--muted); }
+  .cb-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .cb-line .tag { margin-left: 0; }
+  .cb-line .act-txt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+  .cb-line .btn.ghost, .btn.ghost { background: transparent; color: var(--lilac); border: 1px solid rgba(185,166,255,0.4); }
+  .cb-result { margin: 0; white-space: pre-wrap; font-family: var(--mono); font-size: 17px; line-height: 1.45; color: var(--text); max-height: 320px; overflow: auto; padding: 12px 14px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); }
+  .cmd .btn + .btn { margin-left: 0; }
+
+  /* ---------- youtube ---------- */
+  .yt { display: flex; flex-direction: column; gap: 8px; }
+  .yt .btn { width: 100%; padding: 10px 14px; font-size: 16px; }
+  .yt .bar { height: 6px; }
+  .yt a { color: var(--lilac); font-size: 17px; }
+  .yt .err { color: var(--err); font-size: 16px; }
+  .field { display: flex; flex-direction: column; gap: 8px; }
+  .field input[type=text], .field textarea, .field select {
+    font: inherit; font-size: 20px; color: var(--text); background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px; outline: none; width: 100%;
+  }
+  .field textarea { min-height: 130px; resize: vertical; line-height: 1.4; }
+  .field select option { background: #111; }
+  .field .cnt { font-size: 14px; color: var(--faint); text-align: right; }
+  .steps-list { margin: 0; padding-left: 26px; display: flex; flex-direction: column; gap: 10px; font-size: 19px; line-height: 1.4; }
+  .steps-list a { color: var(--lilac); }
+  .steps-list code { color: var(--lilac); background: var(--hl); padding: 1px 6px; border-radius: 4px; }
+
+  @media (max-width: 1100px) {
+    .inputs { grid-template-columns: 1fr; }
+    .main { grid-template-columns: 1fr; }
+    .steps { grid-template-columns: 1fr; }
+    .arrow { display: none; }
+  }
+  @media (max-width: 640px) {
+    html { font-size: 16px; }
+    .wrap { padding: 20px 16px 40px; }
+    h1 { font-size: 60px; }
+    .hdr-right { margin-left: 0; justify-content: flex-start; }
+    .line { grid-template-columns: 90px 1fr auto; font-size: 18px; }
+    .scroll { height: 480px; }
+    .tabbtn { font-size: 22px; }
+    .insp-grid { grid-template-columns: repeat(2, 1fr); }
+    .drop { min-height: 150px; }
+    .drop-big { font-size: 36px; }
+    .src { grid-template-columns: 1fr; }
+    .reel-grid { grid-template-columns: repeat(2, 1fr); }
+    .dr-top { grid-template-columns: 1fr; }
+    .dr-top video { width: 100%; max-height: 420px; }
+    .drawer { border-radius: 0; padding: 20px 16px 32px; }
+    .src video { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>CLIP MACHINE</h1>
+    <span class="pill">$20 CLAUDE SUB ONLY</span>
+    <nav class="tabs">
+      <a class="tabbtn" href="#live" data-tab="live">Live run</a>
+      <a class="tabbtn" href="#inputs" data-tab="inputs">Plan &amp; Upload</a>
+    </nav>
+    <div class="hdr-right live-only">
+      <div class="glass meta-box"><span class="k">RUN</span><span class="v" id="run">—</span></div>
+      <div class="glass meta-box"><span class="k">SOURCE</span><span class="v" id="srcdur">—</span></div>
+      <div class="glass meta-box"><span class="k">ELAPSED</span><span class="v" id="elapsed">00:00</span></div>
+    </div>
+  </header>
+
+  <section class="glass clipbar" aria-label="Clip a video from a link">
+    <form class="cb-row" id="cb-form">
+      <input type="url" id="cb-url" required placeholder="Paste a video link (YouTube, Twitch VOD, Kick…) and hit CLIP IT" autocomplete="off">
+      <label class="cb-n">CLIPS <input type="number" id="cb-n" min="1" max="15" value="5"></label>
+      <button class="bigbtn" id="cb-go" type="submit">CLIP IT</button>
+    </form>
+    <div class="cb-status" id="cb-status"></div>
+  </section>
+
+  <div id="tab-live">
+  <section class="steps">
+    <div class="glass step waiting" id="s-t"></div>
+    <div class="arrow">→</div>
+    <div class="glass step waiting" id="s-p"></div>
+    <div class="arrow">→</div>
+    <div class="glass step waiting" id="s-r"></div>
+  </section>
+
+  <div class="glass error" id="error"></div>
+
+  <section class="main">
+    <div class="glass panel">
+      <div class="panel-head"><h3>Transcript</h3><span class="count" id="t-count"></span><span id="t-tag"></span></div>
+      <div class="scroll" id="transcript"><div class="empty">Waiting for transcription…</div></div>
+    </div>
+    <div class="glass panel">
+      <div class="panel-head"><h3>Picked moments</h3><span class="count" id="c-count"></span><span id="c-tag"></span></div>
+      <div class="scroll" id="clips"><div class="empty">Claude hasn't picked any moments yet.</div></div>
+    </div>
+  </section>
+
+  <section class="glass panel">
+    <div class="panel-head"><h3>Finished clips</h3><span class="count" id="f-count"></span></div>
+    <div class="players" id="players"><div class="empty">No finished clips yet.</div></div>
+  </section>
+  </div>
+
+  <div id="tab-inputs" hidden>
+    <section class="inputs">
+      <div class="glass panel">
+        <div class="panel-head"><span class="num">01</span><h3>Inspiration</h3><span class="count" id="i-count"></span></div>
+        <div class="pad">
+          <label class="drop" id="drop-insp">
+            <input type="file" multiple hidden id="file-insp">
+            <span class="drop-big">Drop ideas here</span>
+            <span class="drop-sub">Screenshots, reference clips, scripts, PDFs, or links dragged from your browser. Click to browse.</span>
+          </label>
+          <div class="notes-head"><span>IDEAS &amp; NOTES</span><span id="notes-state"></span></div>
+          <textarea id="notes" spellcheck="true" placeholder="Hooks you liked, formats to copy, topics to hunt for, moments you remember from the stream…"></textarea>
+          <div class="uplist" id="up-insp"></div>
+          <div class="insp-grid" id="insp-grid"></div>
+        </div>
+      </div>
+      <div class="glass panel">
+        <div class="panel-head"><span class="num">02</span><h3>Long-form video</h3><span class="count" id="u-count"></span></div>
+        <div class="pad">
+          <label class="drop" id="drop-src">
+            <input type="file" multiple hidden id="file-src" accept="video/*,.mkv,.flv,.ts">
+            <span class="drop-big">Drop a VOD or long video</span>
+            <span class="drop-sub">MP4, MOV, MKV, WEBM. It's saved to uploads/, then run the /clip command shown on its row.</span>
+          </label>
+          <div class="uplist" id="up-src"></div>
+          <div class="srclist" id="src-list"></div>
+        </div>
+      </div>
+    </section>
+    <section class="glass panel reels-panel">
+      <div class="panel-head"><span class="num">03</span><h3>Reels → extract</h3><span class="count" id="r-count"></span>
+        <span class="free-tag">LOCAL · 0 CLAUDE TOKENS</span></div>
+      <div class="pad">
+        <div class="reel-grid" id="reel-grid"><div class="empty">Drop reel videos or links into Inspiration. They show up here.</div></div>
+      </div>
+    </section>
+    <section class="glass panel">
+      <div class="panel-head"><h3>Latest plan</h3><span class="count" id="plan-run"></span></div>
+      <div class="pad"><pre class="plan" id="plan">No plan yet. Claude writes one during the planning step of /clip, using your inspiration and the brief.</pre></div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer glass" id="drawer" hidden aria-label="Reel details"></aside>
+<style id="font-faces"></style>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const pad = (n) => String(Math.floor(n)).padStart(2, "0");
+function fmt(sec) {
+  sec = Math.max(0, sec || 0);
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = Math.floor(sec % 60);
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+const tagHTML = (kind) => ({
+  live: '<span class="tag live"><span class="sq"></span>LIVE</span>',
+  done: '<span class="tag done">DONE</span>',
+  err: '<span class="tag err">ERROR</span>',
+  wait: '<span class="tag">WAITING</span>',
+}[kind] || "");
+
+let pinned = new URLSearchParams(location.search).get("run");
+let view = { run: undefined, lines: 0, clipKeys: {}, players: {}, lastClipIds: new Set(), lastClipsJSON: "" };
+let lastClips = [];
+let lastData = null;
+
+function stepHTML(num, name, kind, pct, detail) {
+  return `<div class="step-top"><span class="num">${num}</span>${tagHTML(kind)}</div>
+    <div class="step-name"><h2>${name}</h2><span class="pct">${pct == null ? "" : Math.round(pct * 100) + "%"}</span></div>
+    <div class="detail">${esc(detail)}</div>
+    <div class="bar"><i style="width:${Math.round((pct || 0) * 1000) / 10}%"></i></div>`;
+}
+function setStep(id, num, name, kind, pct, detail) {
+  const el = $(id);
+  const cls = { live: "running", done: "done", err: "running", wait: "waiting" }[kind];
+  el.className = `glass step ${cls}`;
+  const html = stepHTML(num, name, kind, pct, detail);
+  if (el._html !== html) { el.innerHTML = html; el._html = html; }
+}
+
+function render(d) {
+  lastData = d;
+  renderAgent(d.agent || {});
+  if (ytOpen) renderYtDrawer();
+  if (!d.run) {
+    $("run").textContent = "—";
+    setStep("s-t", "01", "Transcribe", "wait", 0, "Paste a link above and hit CLIP IT");
+    setStep("s-p", "02", "Pick moments", "wait", 0, "");
+    setStep("s-r", "03", "Render", "wait", 0, "");
+    return;
+  }
+  const s = d.status || {}, stage = s.stage || "";
+  const clips = d.clips_ok && d.clips ? d.clips : lastClips;
+  if (d.clips_ok && d.clips) lastClips = d.clips;
+  const rd = s.render || {};
+  const done = new Set(d.files.map((f) => f.id));
+
+  // header
+  if (d.runs.length > 1) {
+    const opts = d.runs.map((r) => `<option value="${esc(r)}"${r === d.run ? " selected" : ""}>${esc(r)}</option>`).join("");
+    if ($("run")._opts !== opts) {
+      $("run").innerHTML = `<select class="run" id="runsel">${opts}</select>`;
+      $("run")._opts = opts;
+      $("runsel").onchange = (e) => {
+        pinned = e.target.value;
+        history.replaceState(null, "", "?run=" + encodeURIComponent(pinned));
+        poll();
+      };
+    }
+  } else { $("run").textContent = d.run; $("run")._opts = null; }
+  const dur = (d.meta && d.meta.duration) || s.duration;
+  const src = (d.meta && d.meta.source ? d.meta.source.split("/").pop() : (s.source || "").split("/").pop()) || "—";
+  $("srcdur").textContent = dur ? `${fmt(dur)} · ${src}` : src;
+  const t0 = s.started, t1 = (stage === "done" && s.finished) ? s.finished : (stage === "error" ? s.updated : d.now);
+  $("elapsed").textContent = t0 ? fmt(t1 - t0) : "00:00";
+
+  // error
+  const errEl = $("error");
+  if (stage === "error") { errEl.style.display = "block"; errEl.textContent = "Stopped: " + (s.message || "unknown error"); }
+  else errEl.style.display = "none";
+
+  // steps
+  const tRunning = ["download", "audio", "transcribe"].includes(stage);
+  const rStarted = ["render", "done"].includes(stage) || (stage === "error" && s.render);
+  const tKind = d.transcript_done ? "done" : tRunning ? "live" : stage === "error" ? "err" : "wait";
+  const tDetail = d.transcript_done ? `${d.transcript.length} lines · ${fmt(dur)} of audio`
+    : ({ download: "Downloading video", audio: "Extracting audio" }[stage] || s.message || "");
+  setStep("s-t", "01", "Transcribe", tKind, d.transcript_done ? 1 : (stage === "transcribe" ? s.progress || 0 : 0), tDetail);
+
+  const target = s.target || 5;
+  const picking = !rStarted && d.transcript_done && ["plan", "pick", "transcribed"].includes(stage);
+  const pKind = rStarted ? "done" : picking ? "live" : "wait";
+  const pDetail = rStarted ? `${clips.length} moments picked`
+    : picking ? (stage === "plan" ? (s.message || "Planning")
+      : clips.length ? `${clips.length} / ${target} moments` : "Claude is reading the transcript") : "";
+  setStep("s-p", "02", "Pick moments", pKind, rStarted ? 1 : picking && stage !== "plan" ? Math.min(1, clips.length / target) : 0, pDetail);
+
+  let rKind = "wait", rDetail = "", rPct = 0;
+  if (stage === "render") {
+    rKind = "live"; rPct = s.progress || 0;
+    rDetail = rd.current != null ? `Clip ${rd.index} of ${rd.total} · ${rd.phase === "tracking" ? "tracking faces" : "encoding " + Math.round((rd.clip_progress || 0) * 100) + "%"}` : "Starting";
+  } else if (stage === "done") { rKind = "done"; rPct = 1; rDetail = `${d.files.length} clips ready · 1080×1920`; }
+  else if (stage === "error" && s.render) { rKind = "err"; rPct = s.progress || 0; rDetail = s.message || ""; }
+  setStep("s-r", "03", "Render", rKind, rPct, rDetail);
+
+  renderTranscript(d, clips, tRunning);
+  renderClips(d, clips, stage, rd, done, picking);
+  renderPlayers(d, clips);
+}
+
+function clipFor(lines, i, clips) {
+  const t = lines[i].t;
+  return clips.find((c) => t >= c.start - 0.5 && t < c.end);
+}
+
+function renderTranscript(d, clips, streaming) {
+  const box = $("transcript");
+  if (view.run !== d.run || d.transcript.length < view.lines) {
+    box.innerHTML = ""; view.lines = 0; view.run = d.run; view.lastClipIds = new Set(); view.lastClipsJSON = "";
+    view.clipKeys = {}; $("clips").innerHTML = ""; view.players = {}; $("players").innerHTML = ""; lastClips = d.clips_ok && d.clips ? d.clips : [];
+  }
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  if (!d.transcript.length && !view.lines) {
+    box.innerHTML = `<div class="empty">${streaming ? "Listening… first lines appear in a moment." : "Waiting for transcription…"}</div>`;
+  } else if (d.transcript.length > view.lines) {
+    if (!view.lines) box.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    const fresh = view.lines > 0;
+    for (let i = view.lines; i < d.transcript.length; i++) {
+      const L = d.transcript[i];
+      const el = document.createElement("div");
+      el.className = "line" + (fresh ? " new" : "");
+      el.innerHTML = `<span class="ts">${esc(L.ts)}</span><span class="tx">${esc(L.text)}</span><span class="cid"></span>`;
+      frag.appendChild(el);
+    }
+    box.appendChild(frag);
+    view.lines = d.transcript.length;
+    if (streaming && nearBottom) box.scrollTop = box.scrollHeight;
+  }
+  $("t-count").textContent = d.transcript.length ? `${d.transcript.length} lines` : "";
+  $("t-tag").innerHTML = streaming ? tagHTML("live") : "";
+
+  // highlights
+  const cj = JSON.stringify(clips.map((c) => [c.id, c.start, c.end]));
+  if (cj !== view.lastClipsJSON || d.transcript.length !== view._hlLines) {
+    const kids = box.querySelectorAll(".line");
+    let prev = null;
+    kids.forEach((el, i) => {
+      const c = clipFor(d.transcript, i, clips);
+      el.classList.toggle("hl", !!c);
+      const first = !!c && (!prev || prev.id !== c.id);
+      el.classList.toggle("first", first);
+      el.querySelector(".cid").textContent = c ? "#" + pad(c.id) : "";
+      prev = c || null;
+    });
+    // scroll to the newest pick
+    const newIds = clips.map((c) => c.id).filter((id) => !view.lastClipIds.has(id));
+    if (view.lastClipsJSON && newIds.length) {
+      const c = clips.find((x) => x.id === newIds[newIds.length - 1]);
+      const idx = d.transcript.findIndex((L) => L.t >= c.start - 0.5 && L.t < c.end);
+      if (idx >= 0 && kids[idx]) box.scrollTo({ top: kids[idx].offsetTop - box.offsetTop - 60, behavior: "smooth" });
+    }
+    view.lastClipIds = new Set(clips.map((c) => c.id));
+    view.lastClipsJSON = cj;
+    view._hlLines = d.transcript.length;
+  }
+}
+
+function renderClips(d, clips, stage, rd, done, picking) {
+  const box = $("clips");
+  $("c-count").textContent = clips.length ? `${clips.length}${picking ? " / " + ((d.status || {}).target || 5) : ""}` : "";
+  $("c-tag").innerHTML = picking ? tagHTML("live") : "";
+  if (!clips.length) {
+    if (!box.querySelector(".empty")) box.innerHTML = "";
+    box.innerHTML = `<div class="empty">${picking ? "Claude is reading the transcript…" : "Claude hasn't picked any moments yet."}</div>`;
+    view.clipKeys = {};
+    return;
+  }
+  box.querySelector(".empty")?.remove();
+  const sorted = [...clips].sort((a, b) => a.id - b.id);
+  const seen = new Set();
+  sorted.forEach((c, i) => {
+    const key = "c" + c.id;
+    seen.add(key);
+    let status = "PICKED", cls = "", pct = null;
+    if (done.has(c.id)) status = "READY";
+    else if (stage === "render" && rd.current === c.id) { status = `RENDERING ${Math.round((rd.clip_progress || 0) * 100)}%`; cls = "rendering"; pct = rd.clip_progress || 0; }
+    else if (stage === "render") status = "QUEUED";
+    const tag = status === "READY" ? '<span class="tag done">READY</span>'
+      : cls ? `<span class="tag live"><span class="sq"></span>${status}</span>` : `<span class="tag">${status}</span>`;
+    const html = `<div class="clip-top"><span class="clip-id">#${pad(c.id)}</span>
+        <span class="range">${fmt(c.start)} → ${fmt(c.end)}</span><span class="len">${Math.round(c.end - c.start)}s</span>${tag}</div>
+      ${c.hook ? `<div class="hook">${esc(c.hook)}</div>` : ""}
+      ${c.title ? `<div class="title">${esc(c.title)}</div>` : ""}
+      ${c.why ? `<div class="why"><b>WHY →</b> ${esc(c.why)}</div>` : ""}
+      ${pct != null ? `<div class="bar"><i style="width:${pct * 100}%"></i></div>` : ""}`;
+    let el = view.clipKeys[key];
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "clip new";
+      view.clipKeys[key] = el;
+    }
+    el.classList.toggle("rendering", !!cls);
+    if (el._html !== html) { el.innerHTML = html; el._html = html; }
+    if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+  });
+  for (const k of Object.keys(view.clipKeys)) if (!seen.has(k)) { view.clipKeys[k].remove(); delete view.clipKeys[k]; }
+}
+
+function renderPlayers(d, clips) {
+  const box = $("players");
+  $("f-count").textContent = d.files.length ? `${d.files.length} ready` : "";
+  if (!d.files.length) {
+    box.innerHTML = '<div class="empty">No finished clips yet.</div>'; view.players = {};
+    return;
+  }
+  box.querySelector(".empty")?.remove();
+  const seen = new Set();
+  d.files.forEach((f, i) => {
+    seen.add(f.url);
+    let el = view.players[f.url];
+    if (!el) {
+      // replaces an older render of the same clip id
+      for (const [u, old] of Object.entries(view.players)) if (old._id === f.id) { old.remove(); delete view.players[u]; }
+      const c = clips.find((x) => x.id === f.id) || {};
+      el = document.createElement("div");
+      el.className = "player new"; el._id = f.id;
+      el.innerHTML = `<video src="${esc(f.url)}" controls muted loop playsinline autoplay preload="metadata"></video>
+        <div class="cap"><span class="clip-id">#${pad(f.id)}</span><span class="h">${esc(c.hook || c.title || f.name)}</span></div>
+        <div class="sub">${c.end ? Math.round(c.end - c.start) + "s · " : ""}${(f.size / 1048576).toFixed(1)} MB</div>
+        <div class="yt"></div>`;
+      view.players[f.url] = el;
+    }
+    renderYt(el.querySelector(".yt"), d, f);
+    if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+  });
+  for (const [u, el] of Object.entries(view.players)) if (!seen.has(u)) { el.remove(); delete view.players[u]; }
+}
+
+/* ---------- CLIP IT (link → transcribe locally → headless Claude picks + renders) ---------- */
+async function postJSON(url, body) {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) toast(j.error || "Something went wrong");
+  return res.ok ? j : null;
+}
+async function startClip(source) {
+  const n = Math.max(1, Math.min(15, parseInt($("cb-n").value, 10) || 5));
+  const j = await postJSON("/api/clip", { source, count: n });
+  if (!j) return;
+  toast(`Clipping started → ${j.name}`);
+  pinned = null; history.replaceState(null, "", location.pathname + "#live"); showTab(); poll();
+}
+$("cb-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const url = $("cb-url").value.trim();
+  if (url) startClip(url).then(() => { $("cb-url").value = ""; });
+});
+function renderAgent(a) {
+  const box = $("cb-status");
+  const running = a.state === "transcribing" || a.state === "claude";
+  $("cb-go").disabled = running;
+  $("cb-go").textContent = running ? "CLIPPING…" : "CLIP IT";
+  let h = "";
+  if (a.state && a.state !== "idle") {
+    const tag = running ? tagHTML("live") : a.state === "done" ? tagHTML("done") : a.state === "error" ? tagHTML("err") : '<span class="tag">STOPPED</span>';
+    const stepTxt = { transcribing: "TRANSCRIBING", claude: "CLAUDE PICKING + RENDERING", done: "DONE", error: "FAILED", stopped: "STOPPED" }[a.state] || "";
+    const t1 = running ? (lastData ? lastData.now : Date.now() / 1000) : (a.finished || a.started);
+    h += `<div class="cb-line">${tag}<span>${esc(a.name || "")} · ${stepTxt} · ${fmt(t1 - (a.started || t1))}</span>
+      <span class="act-txt">${esc(a.state === "error" ? "" : a.activity || "")}</span>
+      ${running ? '<button class="btn ghost" id="cb-stop">STOP</button>' : ""}
+      ${!running && a.result ? '<button class="btn ghost" id="cb-more">' + (renderAgent._open ? "HIDE" : "SHOW") + " CLAUDE'S REPORT</button>" : ""}</div>`;
+    if (a.state === "error") h += `<div class="err" style="color:var(--err)">${esc(a.error || "Something went wrong")}</div>`;
+    if (!running && a.result && renderAgent._open) h += `<pre class="cb-result">${esc(a.result)}</pre>`;
+  } else if (a.claude_found === false) {
+    h = `<div class="cb-line"><span style="color:var(--err)">The claude command isn't installed where the dashboard can see it, so CLIP IT can only transcribe. Use /clip in Claude Code.</span></div>`;
+  }
+  if (box._html === h) return;
+  box.innerHTML = h; box._html = h;
+  if ($("cb-stop")) $("cb-stop").onclick = async () => { if (confirm("Stop this clipping run?")) { await postJSON("/api/clip/stop"); poll(); } };
+  if ($("cb-more")) $("cb-more").onclick = () => { renderAgent._open = !renderAgent._open; box._html = null; renderAgent(a); };
+}
+
+/* ---------- YouTube Shorts upload ---------- */
+let ytOpen = null; // { run, file, title, description, privacy, checked }
+function ytRec(d, f) { return (d.youtube || {})[f.name] || null; }
+function renderYt(el, d, f) {
+  const r = ytRec(d, f);
+  let h;
+  if (r && r.state === "uploading") {
+    h = `<div class="sub">UPLOADING TO YOUTUBE · ${Math.round((r.progress || 0) * 100)}%</div><div class="bar"><i style="width:${(r.progress || 0) * 100}%"></i></div>`;
+  } else if (r && r.state === "done") {
+    h = `<a href="${esc(r.url)}" target="_blank" rel="noopener">ON YOUTUBE ↗</a>
+      <span class="sub">${esc((r.privacy || "").toUpperCase())}${r.privacy === "private" ? ` · <a href="${esc(r.studio)}" target="_blank" rel="noopener">change in Studio ↗</a>` : ""}</span>`;
+  } else {
+    h = `${r && r.state === "error" ? `<span class="err">${esc(r.error)}</span>` : ""}<button class="btn" data-yt>${r && r.state === "error" ? "TRY UPLOAD AGAIN" : "UPLOAD TO SHORTS"}</button>`;
+  }
+  if (el._html === h) return;
+  el.innerHTML = h; el._html = h;
+  const b = el.querySelector("[data-yt]");
+  if (b) b.onclick = () => openYt(d.run, f);
+}
+function openYt(run, f) {
+  const c = lastClips.find((x) => x.id === f.id) || {};
+  const base = (c.title || c.hook || f.name.replace(/^\d\d_|\.mp4$/g, "").replace(/-/g, " ")).trim();
+  const title = /#shorts/i.test(base) ? base : (base.slice(0, 91) + " #Shorts");
+  openId = null;
+  ytOpen = { run, file: f.name, url: f.url, title, description: (c.hook ? c.hook + "\n\n" : "") + "#Shorts", privacy: "private", checked: false };
+  $("drawer").hidden = false; $("scrim").hidden = false; $("drawer")._key = null;
+  renderYtDrawer();
+}
+function renderYtDrawer() {
+  const o = ytOpen, d = lastData || {}, yt = d.yt || {}, dr = $("drawer");
+  if (!o) return;
+  const rec = (d.youtube || {})[o.file];
+  const key = JSON.stringify([o.file, yt, rec && rec.state]);
+  if (dr._key === key) return;
+  dr._key = key;
+  if (rec && rec.state === "uploading") { closeDrawer(); return; }
+  let h = `<div class="dr-head"><div><h3>Upload to Shorts</h3><span class="src">${esc(o.file)}</span></div>
+    <button class="dr-close" id="dr-close" title="Close">✕</button></div>`;
+  if (!yt.configured) {
+    h += `<div class="dr-sec">ONE-TIME SETUP (ABOUT 5 MIN)</div><ol class="steps-list">
+      <li>Open <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud Console</a> and make a project (any name).</li>
+      <li>Turn on <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a> for it.</li>
+      <li><a href="https://console.cloud.google.com/apis/credentials/consent" target="_blank" rel="noopener">OAuth consent screen</a> → External → add your own Google account as a test user.</li>
+      <li><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a> → Create credentials → OAuth client ID → <b>Desktop app</b> → Download JSON.</li>
+      <li>Rename it to <code>client_secret.json</code> and put it in the <code>youtube/</code> folder inside clip-machine.</li>
+    </ol><div class="note">This box updates by itself once the file is there. The file stays on your Mac.</div>`;
+  } else if (!yt.connected) {
+    h += `<div class="quote">Connect the YouTube channel these Shorts should go to.</div>
+      <button class="bigbtn" id="yt-connect">CONNECT YOUTUBE</button>
+      <div class="note">Opens Google sign-in in a new tab. While the Google project is in testing, Google shows an "unverified app" warning: that's your own project, so it's fine to continue.</div>`;
+  } else {
+    h += `<div class="dr-top"><video src="${esc(o.url)}" controls muted loop playsinline preload="metadata"></video>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="field"><span class="dr-sec" style="margin:0">TITLE</span><input type="text" id="yt-title" maxlength="100" value="${esc(o.title)}"><span class="cnt" id="yt-tcount"></span></div>
+        <div class="field"><span class="dr-sec" style="margin:0">VISIBILITY</span><select id="yt-priv">
+          ${["private", "unlisted", "public"].map((p) => `<option value="${p}"${o.privacy === p ? " selected" : ""}>${p[0].toUpperCase() + p.slice(1)}</option>`).join("")}</select></div>
+      </div></div>
+      <div class="field"><span class="dr-sec" style="margin:0">DESCRIPTION</span><textarea id="yt-desc" maxlength="5000">${esc(o.description)}</textarea></div>
+      <label class="act${o.checked ? " on" : ""}"><input type="checkbox" id="yt-check"${o.checked ? " checked" : ""}>
+        <div><b style="font-size:22px">I watched this clip and it follows the brief</b><span>Required tags, banned words, length. Nothing uploads until you tick this.</span></div></label>
+      <button class="bigbtn" id="yt-go"${o.checked ? "" : " disabled"}>UPLOAD TO ${esc(yt.channel ? yt.channel.toUpperCase() : "YOUTUBE")}</button>
+      <div class="note">Keep #Shorts in the title or description. Videos under 3 minutes and vertical count as Shorts. Google keeps uploads from a new, unaudited API project private: you'd flip them to public in YouTube Studio. Each upload uses 1,600 of your 10,000 daily API units (about 6 a day).</div>
+      <button class="bigbtn ghost" id="yt-disc">DISCONNECT ${esc(yt.channel || "YOUTUBE")}</button>`;
+  }
+  dr.innerHTML = h;
+  $("dr-close").onclick = closeDrawer;
+  if ($("yt-connect")) $("yt-connect").onclick = () => window.open("/api/yt/connect", "_blank");
+  if ($("yt-title")) {
+    const cnt = () => { $("yt-tcount").textContent = `${$("yt-title").value.length} / 100`; };
+    cnt();
+    $("yt-title").oninput = () => { o.title = $("yt-title").value; cnt(); };
+    $("yt-desc").oninput = () => { o.description = $("yt-desc").value; };
+    $("yt-priv").onchange = () => { o.privacy = $("yt-priv").value; };
+    $("yt-check").onchange = () => { o.checked = $("yt-check").checked; $("yt-check").closest(".act").classList.toggle("on", o.checked); $("yt-go").disabled = !o.checked; };
+    $("yt-go").onclick = async () => {
+      $("yt-go").disabled = true;
+      const j = await postJSON("/api/yt/upload", { run: o.run, file: o.file, title: o.title, description: o.description, privacy: o.privacy, checked: o.checked });
+      if (j) { toast("Uploading to YouTube…"); closeDrawer(); poll(); } else $("yt-go").disabled = false;
+    };
+    $("yt-disc").onclick = async () => { if (confirm("Disconnect YouTube? You'll need to sign in again to upload.")) { await postJSON("/api/yt/disconnect"); poll(); } };
+  }
+}
+
+let busy = false;
+async function poll() {
+  if (busy) return;
+  busy = true;
+  try {
+    const r = await fetch("/api/state" + (pinned ? "?run=" + encodeURIComponent(pinned) : ""), { cache: "no-store" });
+    render(await r.json());
+  } catch (e) {
+    $("elapsed").textContent = "OFFLINE";
+  } finally { busy = false; }
+}
+poll();
+setInterval(poll, 1000);
+
+/* ================= Plan & Upload tab ================= */
+const VIDEO_EXT = ["mp4", "mov", "mkv", "webm", "m4v", "avi", "flv", "ts"];
+const extOf = (n) => (n.split(".").pop() || "").toLowerCase();
+const mb = (b) => b >= 1073741824 ? (b / 1073741824).toFixed(2) + " GB" : (b / 1048576).toFixed(1) + " MB";
+let toastT;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+function showTab() {
+  const tab = location.hash === "#inputs" ? "inputs" : "live";
+  $("tab-live").hidden = tab !== "live";
+  $("tab-inputs").hidden = tab !== "inputs";
+  document.querySelectorAll(".live-only").forEach((el) => { el.style.display = tab === "live" ? "" : "none"; });
+  document.querySelectorAll(".tabbtn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  if (tab === "inputs") { loadLibrary(); loadReels(); }
+}
+window.addEventListener("hashchange", showTab);
+
+// Stop the browser from opening a file dropped outside a drop zone.
+["dragover", "drop"].forEach((ev) => window.addEventListener(ev, (e) => e.preventDefault()));
+
+function upload(file, kind, attach) {
+  const list = $(kind === "uploads" ? "up-src" : "up-insp");
+  const row = document.createElement("div");
+  row.className = "up";
+  row.innerHTML = `<div class="up-row"><span class="n">${esc(file.name)}</span><span class="p">0%</span></div><div class="bar"><i></i></div>`;
+  list.prepend(row);
+  const pEl = row.querySelector(".p"), bar = row.querySelector(".bar i");
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", `/api/upload?kind=${kind}&name=${encodeURIComponent(file.name)}` + (attach ? `&attach=${encodeURIComponent(attach)}` : ""));
+    const t0 = Date.now();
+    xhr.upload.onprogress = (e) => {
+      if (!e.lengthComputable) return;
+      const f = e.loaded / e.total, secs = (Date.now() - t0) / 1000;
+      bar.style.width = (f * 100).toFixed(1) + "%";
+      pEl.textContent = `${Math.floor(f * 100)}% · ${mb(e.loaded)} / ${mb(e.total)}` + (secs > 1 ? ` · ${mb(e.loaded / secs)}/s` : "");
+    };
+    xhr.onload = () => {
+      let r = {};
+      try { r = JSON.parse(xhr.responseText); } catch (_) {}
+      if (xhr.status === 200) {
+        row.remove();
+        toast(r.attached ? "Got it. Extracting that reel now." : `Saved ${r.name} to ${kind}/`);
+        loadLibrary(); loadReels();
+      } else {
+        row.classList.add("failed"); pEl.textContent = r.error || `Failed (${xhr.status})`;
+        setTimeout(() => row.remove(), 6000);
+      }
+      resolve();
+    };
+    xhr.onerror = () => { row.classList.add("failed"); pEl.textContent = "Upload failed (dashboard stopped?)"; resolve(); };
+    xhr.send(file);
+  });
+}
+
+async function uploadAll(files, kind) {
+  for (const f of files) {
+    if (kind === "uploads" && !VIDEO_EXT.includes(extOf(f.name))) { toast(`${f.name} isn't a video, so it was skipped`); continue; }
+    await upload(f, kind); // one at a time keeps big uploads from fighting for disk
+  }
+}
+
+function wireDrop(zoneId, inputId, kind) {
+  const zone = $(zoneId), input = $(inputId);
+  let depth = 0;
+  zone.addEventListener("dragenter", (e) => { e.preventDefault(); depth++; zone.classList.add("over"); });
+  zone.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; zone.classList.remove("over"); } });
+  zone.addEventListener("dragover", (e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; });
+  zone.addEventListener("drop", (e) => {
+    e.preventDefault(); depth = 0; zone.classList.remove("over");
+    const files = [...(e.dataTransfer.files || [])];
+    if (files.length) return uploadAll(files, kind);
+    const text = (e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain") || "").trim();
+    if (!text) return;
+    if (kind === "inspiration") {
+      const lines = text.split(/\r?\n/).filter((l) => l && !l.startsWith("#"));
+      const ta = $("notes");
+      ta.value = (ta.value.trim() ? ta.value.replace(/\s*$/, "\n") : "") + lines.map((l) => "- " + l).join("\n") + "\n";
+      saveNotes(true);
+      toast(lines.length > 1 ? `Added ${lines.length} links to notes` : "Added link to notes");
+    } else {
+      const link = text.split(/\r?\n/).find((l) => /^https?:\/\//.test(l));
+      if (link) { $("cb-url").value = link; $("cb-url").focus(); toast("Link put in the bar at the top. Hit CLIP IT."); }
+      else toast("Drop the video file itself, or paste a link in the bar at the top.");
+    }
+  });
+  input.addEventListener("change", () => { uploadAll([...input.files], kind); input.value = ""; });
+}
+wireDrop("drop-insp", "file-insp", "inspiration");
+wireDrop("drop-src", "file-src", "uploads");
+
+// notes autosave
+let notesDirty = false, notesT;
+async function saveNotes(now) {
+  clearTimeout(notesT);
+  const go = async () => {
+    $("notes-state").textContent = "SAVING…";
+    try {
+      const r = await fetch("/api/notes", { method: "POST", headers: { "Content-Type": "text/plain" }, body: $("notes").value });
+      if (!r.ok) throw new Error(r.status);
+      notesDirty = false; $("notes-state").textContent = "SAVED";
+    } catch (_) { $("notes-state").textContent = "NOT SAVED"; }
+  };
+  notesDirty = true;
+  if (now) return go();
+  notesT = setTimeout(go, 700);
+}
+$("notes").addEventListener("input", () => { $("notes-state").textContent = "EDITING"; saveNotes(false); });
+
+async function removeFile(kind, name) {
+  if (!confirm(`Delete ${name} from ${kind}/? This can't be undone.`)) return;
+  const r = await fetch(`/api/file?kind=${kind}&name=${encodeURIComponent(name)}`, { method: "DELETE" });
+  toast(r.ok ? `Deleted ${name}` : "Couldn't delete it");
+  loadLibrary();
+}
+
+async function copyCmd(cmd) {
+  try { await navigator.clipboard.writeText(cmd); toast("Copied. Paste it into Claude Code."); }
+  catch (_) { prompt("Copy this into Claude Code:", cmd); }
+}
+
+const libEls = { inspiration: {}, uploads: {} };
+function renderLibrary(lib) {
+  // notes: never clobber what you're typing
+  if (!notesDirty && document.activeElement !== $("notes") && $("notes").value !== lib.notes) $("notes").value = lib.notes;
+
+  // inspiration tiles
+  const grid = $("insp-grid"), seenI = new Set();
+  $("i-count").textContent = lib.inspiration.length ? `${lib.inspiration.length} files` : "";
+  lib.inspiration.filter((f) => !VIDEO_EXT.includes(extOf(f.name))).forEach((f, i) => {
+    seenI.add(f.url);
+    let el = libEls.inspiration[f.url];
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "tile" + (grid.children.length || libEls._iLoaded ? " new" : "");
+      const thumb = f.type.startsWith("image/") ? `<img src="${esc(f.url)}" alt="">`
+        : f.type.startsWith("video/") ? `<video src="${esc(f.url)}#t=0.5" muted preload="metadata"></video>`
+        : `<span class="ext">${esc(extOf(f.name).toUpperCase() || "FILE")}</span>`;
+      el.innerHTML = `<div class="thumb">${thumb}</div><div class="nm" title="${esc(f.name)}">${esc(f.name)}</div>
+        <button class="x" title="Delete">✕</button>`;
+      el.querySelector(".x").onclick = () => removeFile("inspiration", f.name);
+      libEls.inspiration[f.url] = el;
+    }
+    if (grid.children[i] !== el) grid.insertBefore(el, grid.children[i] || null);
+  });
+  for (const [u, el] of Object.entries(libEls.inspiration)) if (!seenI.has(u)) { el.remove(); delete libEls.inspiration[u]; }
+  libEls._iLoaded = true;
+
+  // long-form uploads
+  window._uploads = lib.uploads;
+  const list = $("src-list"), seenU = new Set();
+  $("u-count").textContent = lib.uploads.length ? `${lib.uploads.length} videos` : "";
+  if (!lib.uploads.length && !list.querySelector(".empty")) list.innerHTML = '<div class="empty">No videos uploaded yet.</div>';
+  if (lib.uploads.length) list.querySelector(".empty")?.remove();
+  lib.uploads.forEach((f, i) => {
+    seenU.add(f.url);
+    let el = libEls.uploads[f.url];
+    if (!el) {
+      const cmd = `/clip uploads/${f.name}`;
+      el = document.createElement("div");
+      el.className = "src" + (libEls._uLoaded ? " new" : "");
+      el.innerHTML = `<video src="${esc(f.url)}#t=5" muted preload="metadata"></video>
+        <div class="info"><span class="nm" title="${esc(f.name)}">${esc(f.name)}</span>
+          <span class="sz">${mb(f.size)} · added ${new Date(f.mtime * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+          <div class="cmd"><code>${esc(cmd)}</code><button class="btn ghost" data-copy>COPY</button><button class="btn" data-clip>CLIP IT</button></div></div>
+        <button class="x" title="Delete">✕</button>`;
+      el.querySelector("[data-copy]").onclick = () => copyCmd(cmd);
+      el.querySelector("[data-clip]").onclick = () => startClip("uploads/" + f.name);
+      el.querySelector(".x").onclick = () => removeFile("uploads", f.name);
+      libEls.uploads[f.url] = el;
+    }
+    if (list.children[i] !== el) list.insertBefore(el, list.children[i] || null);
+  });
+  for (const [u, el] of Object.entries(libEls.uploads)) if (!seenU.has(u)) { el.remove(); delete libEls.uploads[u]; }
+  libEls._uLoaded = true;
+
+  // latest plan
+  const plan = $("plan");
+  if (lib.plan) {
+    if (plan.textContent !== lib.plan.text) plan.textContent = lib.plan.text;
+    plan.classList.remove("empty-plan");
+    $("plan-run").textContent = lib.plan.run;
+  } else plan.classList.add("empty-plan");
+}
+
+let libBusy = false;
+async function loadLibrary() {
+  if (libBusy) return;
+  libBusy = true;
+  try { renderLibrary(await (await fetch("/api/library", { cache: "no-store" })).json()); }
+  catch (_) {} finally { libBusy = false; }
+}
+setInterval(() => { if (!$("tab-inputs").hidden) loadLibrary(); }, 3000);
+
+/* ================= Reels → extract agent ================= */
+const ACTIONS = [
+  { k: "similar", t: "Create similar", d: "Copies its hook formula, length and pacing. The next /clip picks moments that match, then renders in its style." },
+  { k: "font", t: "Grab font", d: "Matches its caption font, colours, outline, size, position and CAPS. Saved as a style preset." },
+  { k: "template", t: "Use as template", d: "Its whole format: caption look, hook box and position, hook timing, framing (incl. split-screen preview), punch-in pacing." },
+];
+const STAGES = [["download", "GET"], ["cuts", "CUTS"], ["listen", "LISTEN"], ["read", "READ TEXT"], ["style", "FONT + COLOUR"]];
+const RUNNING = ["queued", "download", "cuts", "listen", "read", "style"];
+let reels = [], fonts = [], openId = null, reelsBusy = false;
+const picks = {}; // per reel: { actions:Set, font }
+const reelEls = {};
+
+function fontFamily(name) {
+  const f = fonts.find((x) => x.name === name);
+  return f && f.file ? `"CM-${f.file}"` : `"${name}"`;
+}
+function loadFontFaces() {
+  $("font-faces").textContent = fonts.filter((f) => f.file)
+    .map((f) => `@font-face{font-family:"CM-${f.file}";src:url("/fonts/${f.file}");font-display:swap}`).join("\n");
+}
+function platLabel(r) {
+  if (r.kind === "file") return "FILE";
+  return r.id.startsWith("ig-") ? "IG" : r.id.startsWith("tt-") ? "TIKTOK" : r.id.startsWith("yt-") ? "YT" : "LINK";
+}
+function reelName(r) { return r.kind === "file" ? r.source : r.source.replace(/^https?:\/\/(www\.)?/, ""); }
+function stageTag(r) {
+  if (r.stage === "done") return '<span class="tag done">READY</span>';
+  if (r.stage === "needs_file") return '<span class="tag warn">NEEDS FILE</span>';
+  if (r.stage === "error") return '<span class="tag err">ERROR</span>';
+  if (RUNNING.includes(r.stage)) return `<span class="tag live"><span class="sq"></span>${r.stage === "queued" ? "QUEUED" : Math.round(r.progress * 100) + "%"}</span>`;
+  return '<span class="tag">NEW</span>';
+}
+
+function renderReels() {
+  const grid = $("reel-grid");
+  $("r-count").textContent = reels.length ? `${reels.length} reels` : "";
+  if (!reels.length) { grid.innerHTML = '<div class="empty">Drop reel videos or links into Inspiration. They show up here.</div>'; return; }
+  grid.querySelector(".empty")?.remove();
+  const seen = new Set();
+  reels.forEach((r, i) => {
+    seen.add(r.id);
+    let el = reelEls[r.id];
+    if (!el) {
+      el = document.createElement("button");
+      el.className = "reel";
+      el.onclick = () => openDrawer(r.id);
+      // a NEEDS FILE card accepts the downloaded reel directly
+      el.addEventListener("dragover", (e) => { const rr = reels.find((x) => x.id === el._id); if (rr && rr.kind === "link") { e.preventDefault(); el.classList.add("over"); } });
+      el.addEventListener("dragleave", () => el.classList.remove("over"));
+      el.addEventListener("drop", (e) => {
+        e.preventDefault(); e.stopPropagation(); el.classList.remove("over");
+        const f = [...(e.dataTransfer.files || [])][0];
+        if (f) upload(f, "inspiration", el._id);
+      });
+      reelEls[r.id] = el;
+    }
+    el._id = r.id;
+    const media = r.video ? `<video src="${esc(r.video)}#t=0.8" muted preload="metadata"></video>`
+      : r.strip ? `<img src="${esc(r.strip)}" alt="">` : `<span class="plat">${platLabel(r)}</span>`;
+    const html = `<div class="rthumb">${media}</div><div class="rmeta"><span class="rname" title="${esc(r.source)}">${esc(reelName(r))}</span>
+      <div class="rtags">${stageTag(r)}${r.active ? '<span class="tag done">ACTIVE</span>' : ""}${r.kind === "link" ? `<span class="tag">${platLabel(r)}</span>` : ""}</div>
+      ${RUNNING.includes(r.stage) ? `<div class="bar"><i style="width:${r.progress * 100}%"></i></div>` : ""}</div>`;
+    const key = html.replace(/#t=0\.8/, "");
+    if (el._key !== key) {
+      // keep an already-loaded <video> to avoid flicker
+      const oldVid = el.querySelector("video");
+      el.innerHTML = html;
+      if (oldVid && r.video && oldVid.getAttribute("src") === `${r.video}#t=0.8`) el.querySelector("video").replaceWith(oldVid);
+      el._key = key;
+    }
+    el.classList.toggle("sel", r.id === openId);
+    if (grid.children[i] !== el) grid.insertBefore(el, grid.children[i] || null);
+  });
+  for (const [id, el] of Object.entries(reelEls)) if (!seen.has(id)) { el.remove(); delete reelEls[id]; }
+}
+
+function openDrawer(id) {
+  openId = id; ytOpen = null;
+  $("drawer").hidden = false; $("scrim").hidden = false;
+  $("drawer")._key = null;
+  renderDrawer();
+  renderReels();
+}
+function closeDrawer() {
+  openId = null; ytOpen = null; $("drawer").hidden = true; $("scrim").hidden = true; $("drawer").innerHTML = ""; renderReels();
+}
+$("scrim").onclick = closeDrawer;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && (openId || ytOpen)) closeDrawer(); });
+
+function renderDrawer() {
+  const r = reels.find((x) => x.id === openId);
+  const dr = $("drawer");
+  if (!r) return closeDrawer();
+  const p = picks[r.id] || (picks[r.id] = { actions: new Set(["similar", "font", "template"]), font: null,
+    swap: !!(r.applied && r.applied.swap) });
+  const F = r.facts;
+  if (F && !p.font) p.font = (r.applied && r.applied.font) || (F.fonts[0] && F.fonts[0].name) || null;
+  const key = JSON.stringify([r, [...p.actions], p.font, p.swap]);
+  if (dr._key === key) return;
+  const keepScroll = dr.scrollTop;
+  dr._key = key;
+
+  const running = RUNNING.includes(r.stage);
+  const curIdx = STAGES.findIndex(([s]) => s === r.stage);
+  let h = `<div class="dr-head"><div><h3>${r.kind === "file" ? "Reel" : platLabel(r) + " reel"}</h3>
+      <span class="src">${r.kind === "link" ? `<a href="${esc(r.source)}" target="_blank" rel="noopener">${esc(r.source)}</a>` : esc(r.source)}</span></div>
+      <button class="dr-close" id="dr-close" title="Close">✕</button></div>`;
+
+  h += `<div class="dr-top">${r.video ? `<video src="${esc(r.video)}" controls muted loop playsinline preload="metadata"></video>` : `<div class="rthumb" style="aspect-ratio:9/16;border-radius:12px;background:#0b0b0b;display:flex;align-items:center;justify-content:center"><span class="plat" style="font-family:var(--display);font-size:56px;color:var(--lilac)">${platLabel(r)}</span></div>`}
+    <div><div class="dr-sec">WHAT DO YOU WANT FROM IT?</div><div class="acts">${ACTIONS.map((a) => `
+      <label class="act${p.actions.has(a.k) ? " on" : ""}"><input type="checkbox" data-act="${a.k}"${p.actions.has(a.k) ? " checked" : ""}>
+        <div><b>${a.t}</b><span>${a.d}</span></div></label>`).join("")}</div></div></div>`;
+
+  // extract / progress / needs-file
+  if (running) {
+    h += `<div class="prog"><div class="steps-row">${STAGES.map(([s, lbl], i) => `<span class="${i < curIdx ? "done" : i === curIdx ? "cur" : ""}">${lbl}</span>`).join("")}</div>
+      <div class="bar"><i style="width:${(r.progress || 0) * 100}%"></i></div><div class="msg">${esc(r.message || "Queued")}</div>
+      <div class="note">Runs on your Mac: ffmpeg, Whisper and Apple's on-device text reader. Uses no Claude usage.</div></div>`;
+  } else if (r.stage === "needs_file") {
+    h += `<div class="prog"><div class="msg">${esc(r.message)}</div>
+      <label class="drop attach" id="attach-drop"><input type="file" hidden id="attach-file" accept="video/*">
+        <span class="drop-big">Drop the reel's .mp4 here</span><span class="drop-sub">Open the link above, save the video, then drop it here or click to browse.</span></label>
+      <button class="bigbtn ghost" id="dr-retry">TRY THE LINK AGAIN</button></div>`;
+  } else if (!F) {
+    h += `${r.stage === "error" ? `<div class="error" style="display:block">${esc(r.message)}</div>` : ""}
+      <button class="bigbtn" id="dr-next">NEXT → WATCH THIS REEL</button>
+      <div class="note">The extract agent watches it locally (cuts, speech, on-screen text, font, colours). No Claude usage. About 1–2 min per reel.</div>`;
+  }
+
+  // results
+  if (F) {
+    const cs0 = F.caption_style || {};
+    const cs = p.swap ? { ...cs0, color: cs0.highlight_color, highlight_color: cs0.color } : cs0;
+    h += `<div><div class="dr-sec">WHAT THE AGENT SAW</div>${r.strip ? `<img class="strip" src="${esc(r.strip)}" alt="Keyframes">` : ""}</div>
+      <div class="chips"><span class="chip plain">${Math.round(F.duration)}s</span><span class="chip plain">${F.cuts} cuts</span>
+        <span class="chip plain">cut every ${F.avg_shot}s</span><span class="chip plain">speech ${Math.round((F.speech || 0) * 100)}%</span>
+        ${F.layout && F.layout.layout === "split"
+          ? `<span class="chip">split-screen · seam ${Math.round(F.layout.split_ratio * 100)}% · PREVIEW</span>`
+          : `<span class="chip plain">${F.framing === "blur" ? "blur-fit framing" : "full-frame / face crop"}</span>`}</div>
+      ${F.layout && F.layout.layout === "split" ? `<div class="note">Split-screen is a <b style="color:var(--lilac)">preview</b>: "Use as template" stacks your VOD's gameplay on top and an auto-found facecam below. If no clear facecam is found, it falls back to a normal face crop. Check every clip.</div>` : ""}`;
+    h += `<div><div class="dr-sec">HOOK</div>${F.hook ? `${r.hook_crop ? `<img class="crop" src="${esc(r.hook_crop)}" alt="">` : ""}
+        <div class="chips" style="margin-top:10px"><span class="chip">${esc(F.hook_formula)}</span><span class="chip plain">on screen ${F.hook_seconds}s</span>
+        <span class="chip plain">${F.hook_boxed ? "boxed" : "plain text"}</span></div>`
+      : `<div class="quote">No on-screen hook text. ${F.first_3s ? "Spoken opener: “" + esc(F.first_3s) + "”" : ""}</div>`}
+      ${F.hook && F.first_3s ? `<div class="note" style="margin-top:8px">Spoken first 3s: “${esc(F.first_3s)}”</div>` : ""}</div>`;
+    if (F.captions) {
+      h += `<div><div class="dr-sec">CAPTIONS</div>${r.caption_crop ? `<img class="crop" src="${esc(r.caption_crop)}" alt="">` : ""}
+        <div class="chips" style="margin-top:10px"><span class="chip plain">${cs.max_words} word${cs.max_words > 1 ? "s" : ""} at a time</span>
+          <span class="chip plain">${cs.uppercase ? "ALL CAPS" : "Mixed case"}</span><span class="chip plain">size ${cs.size}</span>
+          <span class="chip plain"><i class="sw" style="background:${esc(cs.color)}"></i>fill</span>
+          ${cs.outline ? `<span class="chip plain"><i class="sw" style="background:${esc(cs.outline_color)}"></i>outline</span>` : ""}
+          ${cs.highlight_color && cs.highlight_color !== cs.color ? `<span class="chip plain"><i class="sw" style="background:${esc(cs.highlight_color)}"></i>active word</span>` : ""}
+          <span class="chip plain">${Math.round((1 - cs.margin_bottom / 1920) * 100)}% down</span></div>
+        ${cs0.highlight_color && cs0.highlight_color !== cs0.color ? `<label class="act${p.swap ? " on" : ""}" style="margin-top:10px"><input type="checkbox" id="dr-swap"${p.swap ? " checked" : ""}>
+          <div><b style="font-size:22px">Swap word / active-word colours</b><span>Tick this if the reel's words are the other colour.</span></div></label>` : ""}</div>`;
+    } else {
+      h += `<div class="note">No burned-in captions found, so the default caption style is kept.</div>`;
+    }
+    const needFont = p.actions.has("font") || p.actions.has("template") || p.actions.has("similar");
+    if (needFont && F.fonts.length) {
+      const sample = (F.font_sample || "Sample caption").slice(0, 28);
+      h += `<div><div class="dr-sec">CLOSEST FONT (CONFIRM)</div><div class="fontlist">${F.fonts.slice(0, 6).map((f, i) => `
+        <label class="fontrow${p.font === f.name ? " on" : ""}"><input type="radio" name="fontpick" value="${esc(f.name)}"${p.font === f.name ? " checked" : ""}>
+          <span class="fs" style="font-family:${fontFamily(f.name)};color:${esc(cs.color || "#fff")};${cs.outline ? `-webkit-text-stroke:2px ${esc(cs.outline_color)};paint-order:stroke fill;` : ""}${cs.uppercase ? "text-transform:uppercase" : ""}">${esc(sample)}</span>
+          <span class="fn">${esc(f.name)}${i === 0 ? " · best" : ""}<br>${Math.round(f.score * 100)}% match</span></label>`).join("")}</div>
+        <div class="note" style="margin-top:8px">${F.fonts[0].score < 0.65
+          ? "<b style='color:var(--lilac)'>Low confidence</b>: the text is small or busy in this reel. Compare the crop above and pick by eye. "
+          : ""}Closest match from ${fonts.length} caption fonts. The exact font file can't be pulled out of a video.</div></div>`;
+    }
+    h += `<button class="bigbtn" id="dr-apply"${p.actions.size ? "" : " disabled"}>APPLY → ${[...p.actions].map((a) => ACTIONS.find((x) => x.k === a).t.toUpperCase()).join(" + ") || "PICK AN ACTION"}</button>`;
+    if (r.applied && r.style_file) {
+      const up = (window._uploads || [])[0];
+      const cmd = up ? `/clip uploads/${up.name}${r.active ? "" : " --style " + r.id}` : null;
+      h += `<div class="done-box"><div>Saved <b>${esc(r.style_file)}</b>${r.active ? " · <b>Create similar is ACTIVE</b>: the next /clip plans from this reel" : ""}.</div>
+        ${cmd ? `<div class="cmd"><code>${esc(cmd)}</code><button class="btn" id="dr-copy">COPY</button></div>` : `<div class="note">Upload a long video, then run /clip.</div>`}
+        ${r.active ? `<button class="bigbtn ghost" id="dr-off">STOP USING FOR /CLIP</button>` : ""}</div>`;
+    }
+    h += `<button class="bigbtn ghost" id="dr-redo">RE-WATCH REEL</button>`;
+  }
+  if (r.kind === "file") h += `<button class="bigbtn ghost" id="dr-del" style="color:var(--err);border-color:rgba(255,156,156,.35)">DELETE THIS REEL</button>`;
+
+  dr.innerHTML = h;
+  dr.scrollTop = keepScroll;
+  // wire up
+  $("dr-close").onclick = closeDrawer;
+  dr.querySelectorAll("[data-act]").forEach((cb) => cb.onchange = () => {
+    cb.checked ? p.actions.add(cb.dataset.act) : p.actions.delete(cb.dataset.act); renderDrawer();
+  });
+  dr.querySelectorAll('input[name="fontpick"]').forEach((rb) => rb.onchange = () => { p.font = rb.value; renderDrawer(); });
+  if ($("dr-swap")) $("dr-swap").onchange = (e) => { p.swap = e.target.checked; renderDrawer(); };
+  const post = async (url, body) => {
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) toast(j.error || "Something went wrong");
+    return j;
+  };
+  const next = async () => { await post("/api/extract", { id: r.id }); toast("Watching the reel locally…"); loadReels(); };
+  if ($("dr-next")) $("dr-next").onclick = next;
+  if ($("dr-retry")) $("dr-retry").onclick = next;
+  if ($("dr-redo")) $("dr-redo").onclick = () => { if (confirm("Watch this reel again? Current results are replaced.")) next(); };
+  if ($("dr-apply")) $("dr-apply").onclick = async () => {
+    const j = await post("/api/apply", { id: r.id, actions: [...p.actions], font: p.font, swap: p.swap });
+    if (j.ok) { toast(p.actions.has("similar") ? "Saved. The next /clip will create similar clips." : `Saved style ${j.style}`); loadReels(); }
+  };
+  if ($("dr-off")) $("dr-off").onclick = async () => { await post("/api/apply", { id: r.id, actions: ["deactivate"] }); toast("No longer used by /clip"); loadReels(); };
+  if ($("dr-copy")) $("dr-copy").onclick = () => copyCmd(dr.querySelector(".done-box code").textContent);
+  if ($("dr-del")) $("dr-del").onclick = async () => { await removeFile("inspiration", r.source); closeDrawer(); loadReels(); };
+  const ad = $("attach-drop");
+  if (ad) {
+    ad.addEventListener("dragover", (e) => { e.preventDefault(); ad.classList.add("over"); });
+    ad.addEventListener("dragleave", () => ad.classList.remove("over"));
+    ad.addEventListener("drop", (e) => { e.preventDefault(); ad.classList.remove("over"); const f = [...e.dataTransfer.files][0]; if (f) upload(f, "inspiration", r.id); });
+    $("attach-file").onchange = (e) => { const f = e.target.files[0]; if (f) upload(f, "inspiration", r.id); };
+  }
+}
+
+async function loadReels() {
+  if (reelsBusy) return;
+  reelsBusy = true;
+  try {
+    const j = await (await fetch("/api/reels", { cache: "no-store" })).json();
+    if (JSON.stringify(j.fonts) !== JSON.stringify(fonts)) { fonts = j.fonts; loadFontFaces(); }
+    reels = j.reels;
+    renderReels();
+    if (openId) renderDrawer();
+  } catch (_) {} finally { reelsBusy = false; }
+}
+setInterval(() => {
+  if ($("tab-inputs").hidden) return;
+  const busy = reels.some((r) => RUNNING.includes(r.stage));
+  if (busy || !loadReels._t || Date.now() - loadReels._t > 4000) { loadReels._t = Date.now(); loadReels(); }
+}, 1000);
+showTab();
+</script>
+</body>
+</html>

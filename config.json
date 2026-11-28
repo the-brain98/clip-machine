@@ -1,0 +1,30 @@
+{
+  "whisper_model": "small.en",
+  "language": "en",
+  "crop_mode": "face",
+  "blur_strength": 40,
+  "crf": 20,
+  "captions": {
+    "font": "Arial Black",
+    "size": 84,
+    "color": "#FFFFFF",
+    "highlight_color": "#FFE14D",
+    "outline_color": "#000000",
+    "outline": 7,
+    "shadow": 2,
+    "uppercase": true,
+    "max_words": 3,
+    "max_chars": 16,
+    "margin_bottom": 620
+  },
+  "hook_overlay": {
+    "enabled": true,
+    "seconds": 2.8,
+    "font": "Arial Black",
+    "size": 76,
+    "color": "#000000",
+    "box_color": "#FFFFFF",
+    "uppercase": true,
+    "margin_top": 230
+  }
+}

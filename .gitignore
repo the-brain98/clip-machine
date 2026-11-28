@@ -1,0 +1,46 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+*.pem
+*.key
+youtube/
+client_secret*.json
+token*.json
+credentials*.json
+.claude/settings.local.json
+
+# --- Per-run data (your videos, transcripts, renders, logs) ---
+work/
+out/
+uploads/
+logs/
+inspiration/
+# Reel styles are made from your own references; keep only the built-in preset
+styles/*
+!styles/burned-subs.json
+
+# --- Downloaded / large media ---
+*.mp4
+*.mov
+*.m4v
+*.mkv
+*.webm
+*.avi
+*.mp3
+*.m4a
+*.wav
+*.aac
+*.part
+*.ytdl
+
+# --- Local tools and environment ---
+bin/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# --- OS / editor clutter ---
+.DS_Store
+.vscode/
+.idea/

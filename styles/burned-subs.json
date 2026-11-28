@@ -1,0 +1,4 @@
+{
+  "_note": "For sources that already have burned-in subtitles: moves word-pop captions below the 16:9 band (blur mode) so they don't stack on the source subs.",
+  "captions": {"margin_bottom": 470}
+}
